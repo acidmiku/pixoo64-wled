@@ -478,6 +478,7 @@ class BusPixoo : public Bus {
 
   private:
     void sendCommand_(uint8_t cmd, const uint8_t *data, uint16_t len);
+    void powerUp_();                            // soft-start the panel supply switch (REV1-1 boards only)
 
     static constexpr unsigned PANEL_SIDE   = 64;
     static constexpr unsigned PANEL_PIXELS = PANEL_SIDE * PANEL_SIDE;       // 4096
@@ -488,6 +489,8 @@ class BusPixoo : public Bus {
     uint8_t *_frame = nullptr;                  // full SPI frame, DMA-capable internal RAM
     uint8_t  _pins[3] = {255, 255, 255};        // CLK, MOSI, CS
     uint8_t  _lastBriPct = 255;                 // last LIGHT percent sent to the panel (255 = unknown)
+    uint8_t  _pwrPin = 255;                     // panel 5V switch enable (PIXOO64_PWR_PIN), 255 = not present
+    static bool _pwrOn;                         // panel supply already switched on (survives bus re-creation)
 };
 #endif
 
