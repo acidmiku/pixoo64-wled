@@ -23,10 +23,36 @@ Don't want to build? Grab the ready `firmware.bin` from
   this revision; USB-C is power-only.
 - The ESP32 talks to a **separate LED-driver board** over internal SPI:
   **CLK=GPIO25, MOSI=GPIO33, CS=GPIO26**, no MISO, mode 0, MSB first, 8 MHz.
-  No panel-enable GPIO exists — three wires drive everything.
+  On REV1-2 no panel-enable GPIO exists — three wires drive everything.
+  REV1-1 boards additionally switch the panel's 5V supply via GPIO22, see
+  [MainBoard REV1-1](#mainboard-rev1-1-sd-card-slot).
 - eFuses (read via `espefuse summary`): secure boot **off**, flash encryption
   **off**, anti-rollback counter 0, UART download **enabled**. The stock
   bootloader has no app-rollback support.
+
+## MainBoard REV1-1 (SD card slot)
+
+Older units carry a `Pixoo64-wifi MainBoard REV1-1` with a microSD slot. On
+this revision the LED-driver board's 5V supply (connector CN1) is switched by
+**GPIO22** (R2 → Q3 → high-side MOSFET). Until GPIO22 goes high the panel stays
+dark. Switching it on hard charges the driver board's capacitors all at once;
+the inrush pulls the 5V rail down and the ESP32 brownout-resets (WLED error
+`E91`, [issue #1](https://github.com/acidmiku/pixoo64-wled/issues/1)).
+
+Build env **`pixoo64_rev11`** handles this in firmware (`-D PIXOO64_PWR_PIN=22`):
+once per boot, before WiFi starts, `BusPixoo` soft-starts GPIO22 with a 20 kHz
+PWM ramp (400 ms; 4× slower if the previous reset was a brownout), waits 300 ms
+for the driver board to boot, then sends the LED-current and brightness
+commands. No hardware modification is needed. Verified on an unmodified REV1-1:
+cold boots, full-white load and LED-settings saves without brownout.
+
+- Build: `pio run -e pixoo64_rev11`; flash `.pio/build/pixoo64_rev11/firmware.bin`
+  exactly as below. Same release name as `pixoo64`, so OTA between them works.
+- **Do not** assign GPIO22 as WLED relay pin — the bus owns it.
+- Tuning flags if your unit still browns out: `PIXOO64_PWR_RAMP_MS`,
+  `PIXOO64_PWR_PWM_FREQ`, `PIXOO64_PWR_SETTLE_MS`.
+- Don't flash `pixoo64_rev11` onto a REV1-2 board: GPIO22's function there is
+  unknown.
 
 ## LED board packet protocol
 
